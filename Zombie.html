@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HighrRiot Game</title>
+<style>
+  body {
+    margin: 0;
+    font-family: sans-serif;
+    background: #111;
+    color: white;
+    overflow: hidden;
+  }
+  #landing {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: linear-gradient(#222, #000);
+  }
+  #landing h1 {
+    font-size: 48px;
+    margin: 0;
+  }
+  #landing p {
+    font-size: 20px;
+    margin-top: 10px;
+  }
+  button {
+    padding: 20px 40px;
+    font-size: 24px;
+    margin-top: 20px;
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    background: #ff4444;
+    color: white;
+  }
+  #gameScreen {
+    display: none;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #0f0;
+    font-size: 32px;
+  }
+</style>
+</head>
+<body>
+
+<div id="landing">
+  <h1>HighrRiot Game</h1>
+  <p>Click Play to start the music</p>
+  <button id="startBtn">Play Game</button>
+  <p>Press M to toggle music</p>
+</div>
+
+<div id="gameScreen">
+  <p>Game is running...</p>
+</div>
+
+<script>
+// --- Video Game Themed Music ---
+const music = new Audio('https://cdn.pixabay.com/download/audio/2022/03/15/audio_161bfedcd4.mp3?filename=8-bit-adventure-113835.mp3');
+music.loop = true;
+music.volume = 0.5;
+let musicEnabled = true;
+
+// --- Start Button ---
+document.getElementById('startBtn').addEventListener('click', () => {
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'flex';
+  if(musicEnabled) music.play();
+});
+
+// --- Music Toggle ---
+window.addEventListener('keydown', e => {
+  if(e.code === 'KeyM') {
+    musicEnabled = !musicEnabled;
+    if(musicEnabled) music.play();
+    else music.pause();
+  }
+});
+</script>
+
+</body>
+</html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>COD Zombies - Chromebook</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: #222; }
+  canvas { display: block; }
+  #hud { position: fixed; top: 10px; left: 10px; color: white; font-family: sans-serif; font-size: 18px; z-index: 10; }
+  #powerUpHUD { position: fixed; top: 40px; left: 10px; color: white; font-family: sans-serif; font-size: 18px; z-index: 10; }
+  #gameOver { position: fixed; top:0; left:0; width:100%; height:100%; display:flex; justify-content:center; align-items:center; background:black; color:white; font-size:72px; display:none; z-index:20; }
+  #paused { position: fixed; top:0; left:0; width:100%; height:100%; display:flex; justify-content:center; align-items:center; background: rgba(0,0,0,0.7); color:white; font-size:72px; display:none; z-index:20; }
+</style>
+</head>
+<body>
+<div id="hud">Score: <span id="score">0</span> | Health: <span id="health">100</span></div>
+<div id="powerUpHUD"></div>
+<div id="gameOver">Game Over! Press R to Restart</div>
+<div id="paused">Paused</div>
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function resizeCanvas(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+let player = { x: canvas.width/2, y: canvas.height-70, width: 40, height: 40, speed: 5 };
+let bullets = [];
+let zombies = [];
+let upgrades = [];
+let score = 0;
+let health = 100;
+let gameOver = false;
+let paused = false;
+let zombieSpawnInterval = 2000;
+let controllerShot = false;
+let shootingHeld = false;
+let laserMode = false;
+let pauseButtonPreviouslyPressed = false;
+const baseY = canvas.height - 50;
+
+let activePowerUps = [];
+
+function spawnZombie() {
+  const size = 40;
+  const x = Math.random() * (canvas.width - size);
+  const speed = 1 + Math.random() * (2 + score/100);
+  zombies.push({ x: x, y: -size, width: size, height: size, speed: speed });
+}
+
+function spawnUpgrade(x, y) {
+  const rand = Math.random();
+  let type = null;
+  if(rand < 0.02) type = 'auto';
+  else if(rand < 0.05) type = 'health';
+  else if(rand < 0.1) type = 'speed';
+  if(type) upgrades.push({ x, y, width: 20, height: 20, type, speed: 2, colorToggle: false });
+}
+
+function drawPlayer() { ctx.fillStyle = 'purple'; ctx.fillRect(player.x, player.y, player.width, player.height); }
+function drawBullets() { ctx.fillStyle = 'yellow'; bullets.forEach(b => ctx.fillRect(b.x, b.y, b.width, b.height)); }
+function drawZombies() { ctx.fillStyle = 'green'; zombies.forEach(z => ctx.fillRect(z.x, z.y, z.width, z.height)); }
+function drawUpgrades() {
+  upgrades.forEach(u => {
+    if(u.type === 'auto') ctx.fillStyle = 'cyan';
+    else if(u.type === 'health') ctx.fillStyle = 'red';
+    else if(u.type === 'speed') ctx.fillStyle = 'blue';
+    ctx.fillRect(u.x, u.y, u.width, u.height);
+  });
+}
+
+function update() {
+  if(paused || gameOver) return;
+
+  // Keep player within screen bounds
+  if(player.x < 0) player.x = 0;
+  if(player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+  if(player.y < 0) player.y = 0;
+  if(player.y + player.height > baseY) player.y = baseY - player.height;
+
+  let newActivePowerUps = [];
+
+  if(laserMode && shootingHeld) bullets.push({ x: player.x + player.width/2 - 5, y: player.y, width: 10, height: 20, speed: 7 });
+  else if(shootingHeld && !controllerShot) { bullets.push({ x: player.x + player.width/2 - 5, y: player.y, width: 10, height: 20, speed: 7 }); controllerShot = true; }
+  if(!shootingHeld) controllerShot = false;
+
+  bullets.forEach((b,i)=>{b.y-=b.speed;if(b.y<0) bullets.splice(i,1);});
+
+  zombies.forEach((z,i)=>{
+    z.y+=z.speed;
+    let hitPlayer = z.y+z.height>player.y && z.x<player.x+player.width && z.x+z.width>player.x;
+    if(hitPlayer){
+      health-=10; zombies.splice(i,1); document.getElementById('health').innerText=health; spawnUpgrade(z.x,z.y);
+      if(health<=0){document.getElementById('gameOver').style.display='flex'; gameOver=true;}
+    } else if(z.y+z.height>baseY){
+      health-=1; zombies.splice(i,1); document.getElementById('health').innerText=health; spawnUpgrade(z.x,z.y);
+      if(health<=0){document.getElementById('gameOver').style.display='flex'; gameOver=true;}
+    }
+  });
+
+  bullets.forEach((b,bi)=>{zombies.forEach((z,zi)=>{
+    if(b.x<z.x+z.width && b.x+b.width>z.x && b.y<z.y+z.height && b.y+b.height>z.y){
+      bullets.splice(bi,1); zombies.splice(zi,1); score+=10; document.getElementById('score').innerText=score; spawnUpgrade(z.x,z.y);
+    }
+  })});
+
+  upgrades.forEach((u,ui)=>{
+    u.y+=u.speed;
+    if(player.x<u.x+u.width && player.x+player.width>u.x && player.y<u.y+u.height && player.y+player.height>u.y){
+      if(u.type==='health') health=Math.min(100,health+25);
+      else if(u.type==='auto'){
+        laserMode=true;
+        newActivePowerUps.push({name:'Laser', countdown:10});
+        setTimeout(()=>{laserMode=false; activePowerUps = activePowerUps.filter(p => p.name!=='Laser');},10000);
+      }
+      else if(u.type==='speed'){
+        player.speed*=2;
+        newActivePowerUps.push({name:'Speed', countdown:10});
+        setTimeout(()=>{player.speed/=2; activePowerUps = activePowerUps.filter(p => p.name!=='Speed');},10000);
+      }
+      upgrades.splice(ui,1); document.getElementById('health').innerText=health;
+    } else if(u.y>canvas.height){upgrades.splice(ui,1);}
+  });
+
+  activePowerUps = [...activePowerUps, ...newActivePowerUps];
+  activePowerUps = activePowerUps.map(p=>({...p, countdown: p.countdown-1/60})).filter(p=>p.countdown>0);
+  let hudText = '';
+  activePowerUps.forEach(p => { hudText += `${p.name}: ${Math.ceil(p.countdown)}s  `; });
+  document.getElementById('powerUpHUD').innerText = hudText;
+}
+
+function draw(){
+  ctx.fillStyle='black';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='red'; ctx.fillRect(0, baseY, canvas.width, 50);
+  drawPlayer(); drawBullets(); drawZombies(); drawUpgrades();
+}
+
+function gameLoop(){
+  if(!paused && !gameOver) update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+let keys={};
+window.addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='Space') shootingHeld=true; if(e.code==='KeyP') togglePause(); });
+window.addEventListener('keyup',e=>{ keys[e.code]=false; if(e.code==='Space') shootingHeld=false; });
+function movePlayer(){ if(!paused){ if(keys['ArrowLeft'] && player.x>0) player.x-=player.speed; if(keys['ArrowRight'] && player.x+player.width<canvas.width) player.x+=player.speed; } requestAnimationFrame(movePlayer); }
+movePlayer();
+
+setInterval(()=>{if(!gameOver && !paused) spawnZombie();}, zombieSpawnInterval);
+
+function restartGame(){
+  bullets=[]; zombies=[]; upgrades=[]; score=0; health=100;
+  player.x=canvas.width/2;
+  document.getElementById('score').innerText=score;
+  document.getElementById('health').innerText=health;
+  document.getElementById('gameOver').style.display='none';
+  controllerShot=false; shootingHeld=false; laserMode=false;
+  gameOver=false; paused=false; player.speed=5;
+  document.getElementById('paused').style.display='none';
+  pauseButtonPreviouslyPressed=false;
+  activePowerUps = [];
+  document.getElementById('powerUpHUD').innerText='';
+}
+window.addEventListener('keydown', e=>{if(e.code==='KeyR'&&gameOver){ restartGame(); }});
+
+function togglePause(){
+  paused = !paused;
+  document.getElementById('paused').style.display = paused ? 'flex' : 'none';
+}
+
+function updateController(){
+  const gps = navigator.getGamepads();
+  if(gps){
+    for(const gp of gps){
+      if(!gp) continue;
+      shootingHeld = gp.buttons[0].pressed;
+      if(gp.buttons[9].pressed && !pauseButtonPreviouslyPressed){ togglePause(); pauseButtonPreviouslyPressed = true; }
+      if(!gp.buttons[9].pressed){ pauseButtonPreviouslyPressed = false; }
+      if(!paused){ if(gp.axes[0]<-0.5) player.x-=player.speed; if(gp.axes[0]>0.5) player.x+=player.speed; }
+    }
+  }
+  requestAnimationFrame(updateController);
+}
+updateController();
+</script>
+</body>
+</html>
